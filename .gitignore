@@ -1,0 +1,14 @@
+bin/
+obj/
+__pycache__/
+.vs/
+
+# App publicado e dados de quem usa
+/app/
+/temas/
+/config.json
+*.log
+
+# Tema do fabricante: não é nosso para distribuir
+/backup/
+*.dat
