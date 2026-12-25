@@ -9,7 +9,7 @@ App para Windows que controla a tela redonda de 480x480 dos water coolers vendid
 ## O que faz
 
 - **Painel** com uso, temperatura e clock da CPU e da GPU, RAM, disco e rede.
-- **Editor** com arrasta e solta: sensores ao vivo, relógio, textos, anéis e imagens, com encaixe automático e desfazer.
+- **Editor** com arrasta e solta: sensores ao vivo, anéis e barras que enchem com o sensor, relógio, textos e imagens, com encaixe automático e desfazer.
 - **Fundo** com cor, imagem, GIF ou um trecho de vídeo. Vídeos quadrados de 480x480, com 24 quadros por segundo e 5 a 10 segundos, são os que melhor se encaixam.
 - **Troca automática** de tema quando um jogo abre ou quando a CPU ou a GPU esquenta.
 - **Apaga a tela** ao desligar ou suspender o PC, e reconecta sozinho na volta.

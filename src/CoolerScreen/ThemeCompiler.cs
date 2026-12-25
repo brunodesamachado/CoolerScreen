@@ -40,15 +40,15 @@ static class ThemeCompiler
         if (live.Count > MaxLive)
             throw new InvalidOperationException($"A tela aceita até {MaxLive} itens ao vivo, e este tema tem {live.Count}.");
 
-        // Itens com a mesma fonte compartilham os caracteres.
+        // Itens com a mesma fonte, ou anéis do mesmo tamanho, compartilham o desenho. A barra não precisa de nenhum.
         var fonts = new List<byte[]>();
-        var fontIndex = new Dictionary<(string, bool, double, ElementKind), int>();
+        var fontIndex = new Dictionary<object, int>();
         foreach (var e in live)
         {
-            var key = (e.Font, e.Bold, e.FontSize, e.Kind);
-            if (fontIndex.ContainsKey(key)) continue;
+            if (AssetKey(e) is not { } key || fontIndex.ContainsKey(key)) continue;
             fontIndex[key] = fonts.Count;
-            fonts.Add(GlyphFont.Get(e).Rasterize(e.Kind == ElementKind.Clock ? GlyphFont.ClockChars : GlyphFont.NumberChars));
+            fonts.Add(e.Kind == ElementKind.Gauge ? ThemeRenderer.GaugeMask(GaugeRadius(e), e.Thickness)
+                : GlyphFont.Get(e).Rasterize(e.Kind == ElementKind.Clock ? GlyphFont.ClockChars : GlyphFont.NumberChars));
         }
 
         int budget = (live.Count > 0 && !doc.FullMemory ? MaxBytesLive : MaxBytes) - Block - 2 - fonts.Sum(f => f.Length);
@@ -74,8 +74,9 @@ static class ThemeCompiler
 
         for (int i = 0; i < live.Count; i++)
         {
-            var e = live[i];
-            WriteWidget(blob.AsSpan((2 + i) * Record, Record), i + 1, e, offsets[fontIndex[(e.Font, e.Bold, e.FontSize, e.Kind)]]);
+            var record = blob.AsSpan((2 + i) * Record, Record);
+            int offset = AssetKey(live[i]) is { } key ? offsets[fontIndex[key]] : 0;
+            if (live[i].IsMeter) WriteMeter(record, i + 1, live[i], offset); else WriteWidget(record, i + 1, live[i], offset);
         }
 
         int at = Block;
@@ -87,6 +88,54 @@ static class ThemeCompiler
         }
         for (int i = 0; i < fonts.Count; i++) fonts[i].CopyTo(blob, offsets[i]);
         return new CompiledTheme(blob, frames.Count, ThemeRenderer.FrameCount(doc));
+    }
+
+    static object? AssetKey(Element e) => e.Kind switch
+    {
+        ElementKind.Bar => null,
+        ElementKind.Gauge => (GaugeRadius(e), e.Thickness),
+        _ => (e.Font, e.Bold, e.FontSize, e.Kind),
+    };
+
+    /// <summary>O anel tem diâmetro ímpar, 2 * raio - 1, porque a tela espelha um quarto dele.</summary>
+    static int GaugeRadius(Element e) => ((int)e.Width + 1) / 2;
+
+    static void WriteMeter(Span<byte> r, int id, Element e, int maskOffset)
+    {
+        int x = (int)Math.Max(0, e.X), y = (int)Math.Max(0, e.Y);
+        int fill = Rgb565(e.Color), back = Rgb565(e.BackColor);
+        r[1] = (byte)id;
+        r[2] = (byte)e.Channel;
+        if (e.Kind == ElementKind.Gauge)
+        {
+            int radius = GaugeRadius(e), last = ThemeRenderer.Size - (2 * radius - 1);
+            r[0] = 0x95;
+            U16(r, 3, Math.Min(x, last));
+            U16(r, 5, Math.Min(y, last));
+            U16(r, 7, radius);
+            U16(r, 9, radius);
+            U32(r, 11, maskOffset);
+            U16(r, 15, back);
+            U16(r, 17, fill);
+        }
+        else
+        {
+            r[0] = 0x8B;
+            U16(r, 3, x);
+            U16(r, 5, y);
+            U16(r, 7, (int)Math.Min(e.Width, ThemeRenderer.Size - x));
+            U16(r, 9, (int)Math.Min(e.Height, ThemeRenderer.Size - y));
+            r[11] = 1; // cores lisas; 0 usaria duas imagens
+            U16(r, 12, back);
+            U16(r, 14, fill);
+            U16(r, 16, back); // moldura
+        }
+    }
+
+    static int Rgb565(string color)
+    {
+        Color c = ThemeRenderer.ParseColor(color);
+        return (c.R >> 3 << 11) | (c.G >> 2 << 5) | (c.B >> 3);
     }
 
     static void WriteWidget(Span<byte> r, int id, Element e, int fontOffset)
@@ -105,7 +154,7 @@ static class ThemeCompiler
         {
             r[0] = 0x92;
             r[2] = (byte)e.Channel;
-            U16(r, 12, (c.R >> 3 << 11) | (c.G >> 2 << 5) | (c.B >> 3));
+            U16(r, 12, Rgb565(e.Color));
             r[15] = 0xFF;
             U32(r, 16, fontOffset);
             U16(r, 20, font.Height);

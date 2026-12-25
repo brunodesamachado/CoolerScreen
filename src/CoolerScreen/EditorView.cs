@@ -113,6 +113,9 @@ sealed class EditorView : UserControl
             ("Anel", () => new Element { Kind = ElementKind.Ring, Width = 440, Height = 440, Color = "#19C8FF" }),
             ("Retângulo", () => new Element { Kind = ElementKind.Box, Width = 160, Height = 60, Color = "#1D2A3A" }),
             ("Imagem…", () => new Element { Kind = ElementKind.Image, Width = 120, Height = 120 }));
+        Group("Medidores ao vivo",
+            ("Anel que enche", () => new Element { Kind = ElementKind.Gauge, Channel = 3, Width = 440, Thickness = 20, Color = "#19C8FF" }),
+            ("Barra que enche", () => new Element { Kind = ElementKind.Bar, Channel = 3, Width = 240, Height = 18, Color = "#19C8FF" }));
         Group("Sensores ao vivo", SensorCatalog.All.Select(s => (s.Name, (Func<Element>)(() => new Element
         {
             Kind = ElementKind.Value, Channel = s.Channel, Unit = s.Unit, Align = 2, FontSize = 48, Width = 28 * s.Digits + 12,
@@ -356,7 +359,8 @@ sealed class EditorView : UserControl
         var title = Ui.Text(e.Kind switch
         {
             ElementKind.Value => "Sensor", ElementKind.Clock => "Relógio", ElementKind.Text => "Texto",
-            ElementKind.Image => "Imagem", ElementKind.Ring => "Anel", _ => "Retângulo",
+            ElementKind.Image => "Imagem", ElementKind.Ring => "Anel",
+            ElementKind.Gauge => "Anel ao vivo", ElementKind.Bar => "Barra ao vivo", _ => "Retângulo",
         }, "H2");
         title.VerticalAlignment = VerticalAlignment.Center;
         _properties.Children.Add(new Grid { Children = { title, actions } });
@@ -369,6 +373,9 @@ sealed class EditorView : UserControl
                 Field("Sensor", sensor);
                 Field("Unidade ao lado", TextField(e, nameof(Element.Unit)));
                 break;
+            case ElementKind.Gauge or ElementKind.Bar:
+                Field("Sensor", Choice(SensorCatalog.All.Where(s => s.IsScale).Select(s => (s.Name, s.Channel)), e.Channel, v => e.Channel = v));
+                break;
             case ElementKind.Text: Field("Texto", TextField(e, nameof(Element.Text))); break;
             case ElementKind.Clock:
                 Field("Formato", Choice([("Hora e minuto", "4:5"), ("Com segundos", "4:5:6"), ("Dia/mês/ano", "3/2/1"), ("Dia/mês", "3/2")], e.Text, v => e.Text = v));
@@ -378,6 +385,7 @@ sealed class EditorView : UserControl
                 break;
         }
         if (e.Kind != ElementKind.Image) Field("Cor", ColorField(e, nameof(Element.Color)));
+        if (e.IsMeter) Field("Cor da parte vazia", ColorField(e, nameof(Element.BackColor)));
         if (e.HasFont)
         {
             Field("Fonte", Choice(Fonts.Append(e.Font).Distinct().Select(f => (f, f)), e.Font, v => e.Font = v));
@@ -385,10 +393,11 @@ sealed class EditorView : UserControl
             bold.SetBinding(ToggleButton.IsCheckedProperty, new Binding(nameof(Element.Bold)) { Source = e });
             Pair("Tamanho", NumberField(e, nameof(Element.FontSize)), "", bold);
         }
-        if (e.IsLive) Field("Alinhamento na caixa", Choice([("Esquerda", 0), ("Centro", 1), ("Direita", 2)], e.Align, v => e.Align = v));
-        if (e.Kind == ElementKind.Ring) Field("Espessura", NumberField(e, nameof(Element.Thickness)));
+        if (e.IsLiveText) Field("Alinhamento na caixa", Choice([("Esquerda", 0), ("Centro", 1), ("Direita", 2)], e.Align, v => e.Align = v));
+        if (e.Kind is ElementKind.Ring or ElementKind.Gauge) Field("Espessura", NumberField(e, nameof(Element.Thickness)));
         Pair("X", NumberField(e, nameof(Element.X)), "Y", NumberField(e, nameof(Element.Y)));
-        if (e.IsLive) Field("Largura da caixa", NumberField(e, nameof(Element.Width)));
+        if (e.Kind == ElementKind.Gauge) Field("Diâmetro", NumberField(e, nameof(Element.Width)));
+        else if (e.IsLiveText) Field("Largura da caixa", NumberField(e, nameof(Element.Width)));
         else if (!e.HasFont) Pair("Largura", NumberField(e, nameof(Element.Width)), "Altura", NumberField(e, nameof(Element.Height)));
     }
 

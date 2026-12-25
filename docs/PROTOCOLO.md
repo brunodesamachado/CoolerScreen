@@ -67,9 +67,11 @@ Os primeiros 4096 bytes são registros de 64 bytes. Depois vêm os quadros, cada
 | `0x92` | número: 1 id, 2 canal, 3 a 10 x, y, largura, altura, 11 alinhamento, 12 cor RGB565, 15 `FF`, 16 offset da fonte (4B), 20 altura, 22 larguras de `0123456789.-` |
 | `0x93` | imagem fixa: 1 id, 3 a 10 posição e tamanho, 11 offset (4B), 15 cor RGB |
 | `0x8E` | relógio: 1 id, 2 `15`, 3 a 10 posição e tamanho, 11 alinhamento, 12 cor RGB, 15 offset da fonte (4B), 19 altura, 21 largura dos dígitos, 23 larguras de `.` `-` `/` espaço `:` `年` `月` `日` `时` `分` `秒`, 45 formato em ASCII |
+| `0x95` | anel que enche: 1 id, 2 canal, 3 a 6 x, y, 7 e 9 raio, 11 offset do desenho (4B), 15 cor da parte vazia e 17 cor cheia, RGB565 |
+| `0x8B` | barra que enche: 1 id, 2 canal, 3 a 10 posição e tamanho, 11 `01` para cores lisas ou `00` para imagens, 12 cor vazia, 14 cor cheia, 16 moldura, RGB565; 18 e 26 largura, altura e offset (4B) das imagens vazia e cheia |
 
 Alinhamento: 0 esquerda, 1 centro, 2 direita. No formato do relógio, 1 a 6 são ano, mês, dia, hora, minuto e segundo, como em `4:5:6`.
 
 Fontes e imagens usam 1 byte de opacidade por pixel, um caractere após o outro.
 
-O programa do fabricante também tem barra de progresso e arco, que ainda não foram decodificados.
+O desenho do anel é só o quarto inferior direito, raio × raio, com 1 byte de opacidade por pixel. O diâmetro é 2 × raio − 1 e a tela espelha o resto. Anel e barra foram lidos no programa do fabricante e ainda não foram conferidos na tela. O ponto de partida do anel (embaixo, sentido horário) e o enchimento da barra da esquerda para a direita são suposições.

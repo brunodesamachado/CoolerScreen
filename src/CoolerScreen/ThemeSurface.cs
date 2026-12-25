@@ -125,7 +125,7 @@ sealed class ThemeSurface : FrameworkElement
         var r = ThemeRenderer.Bounds(e);
         r.Inflate(3, 3);
         if (!r.Contains(p)) return false;
-        if (e.Kind != ElementKind.Ring) return true;
+        if (e.Kind is not (ElementKind.Ring or ElementKind.Gauge)) return true;
         // Anel só conta no traço, senão ele cobre tudo que está dentro.
         double dx = (p.X - e.X - e.Width / 2) / (e.Width / 2), dy = (p.Y - e.Y - e.Height / 2) / (e.Height / 2);
         double distance = Math.Sqrt(dx * dx + dy * dy);
@@ -190,9 +190,9 @@ sealed class ThemeSurface : FrameworkElement
                 if (e.HasFont)
                 {
                     e.FontSize = _startFont * factor;
-                    if (e.IsLive) e.Width = _startWidth * e.FontSize / _startFont;
+                    if (e.IsLiveText) e.Width = _startWidth * e.FontSize / _startFont;
                 }
-                else if (keepShape && e.Kind != ElementKind.Box) (e.Width, e.Height) = (_startWidth * factor, _startHeight * factor);
+                else if (keepShape && e.Kind is not (ElementKind.Box or ElementKind.Bar)) (e.Width, e.Height) = (_startWidth * factor, _startHeight * factor);
                 else (e.Width, e.Height) = (_startWidth + delta.X, _startHeight + delta.Y);
                 break;
         }

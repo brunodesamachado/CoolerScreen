@@ -164,19 +164,56 @@ static class ThemeRenderer
         }
     }
 
-    /// <summary>Números e relógio, imitando o que o firmware desenha por cima.</summary>
+    /// <summary>Números, relógio e medidores, imitando o que o firmware desenha por cima.</summary>
     public static void DrawLive(DrawingContext dc, ThemeDoc doc, IReadOnlyDictionary<int, int>? values)
     {
         foreach (var e in doc.Elements.Where(e => e.IsLive))
         {
+            int value = values is null ? SensorCatalog.Get(e.Channel).Sample : values.GetValueOrDefault(e.Channel);
+            if (e.IsMeter) { DrawMeter(dc, e, Math.Clamp(value, 0, 100) / 100.0); continue; }
             var font = GlyphFont.Get(e);
-            string text = e.Kind == ElementKind.Clock ? ClockText(e.Text, DateTime.Now)
-                : (values is null ? SensorCatalog.Get(e.Channel).Sample : values.GetValueOrDefault(e.Channel)).ToString(CultureInfo.InvariantCulture);
+            string text = e.Kind == ElementKind.Clock ? ClockText(e.Text, DateTime.Now) : value.ToString(CultureInfo.InvariantCulture);
             double free = e.Width - font.Measure(text);
             dc.PushClip(new RectangleGeometry(new Rect(e.X, e.Y, e.Width, font.Height)));
             font.Draw(dc, text, e.X + free * e.Align / 2, e.Y, Brush(e.Color));
             dc.Pop();
         }
+    }
+
+    static void DrawMeter(DrawingContext dc, Element e, double part)
+    {
+        var area = new Rect(e.X, e.Y, e.Width, e.Height);
+        if (e.Kind == ElementKind.Bar)
+        {
+            dc.DrawRectangle(Brush(e.BackColor), null, area);
+            dc.DrawRectangle(Brush(e.Color), null, area with { Width = area.Width * part });
+            return;
+        }
+        double t = Math.Min(e.Thickness, e.Width / 2), radius = (e.Width - t) / 2, angle = part * 2 * Math.PI;
+        var center = new Point(e.X + e.Width / 2, e.Y + e.Width / 2);
+        dc.DrawEllipse(null, new Pen(Brush(part < 1 ? e.BackColor : e.Color), t), center, radius, radius);
+        if (part is <= 0 or >= 1) return;
+        // Começa embaixo e gira no sentido horário, como na amostra do editor do fabricante.
+        var arc = new StreamGeometry();
+        using (var path = arc.Open())
+        {
+            path.BeginFigure(center + new Vector(0, radius), false, false);
+            path.ArcTo(center + new Vector(-Math.Sin(angle), Math.Cos(angle)) * radius, new Size(radius, radius), 0, part > 0.5, SweepDirection.Clockwise, true, false);
+        }
+        dc.DrawGeometry(null, new Pen(Brush(e.Color), t), arc);
+    }
+
+    /// <summary>Quarto inferior direito do anel, um byte de opacidade por pixel. A tela espelha o resto.</summary>
+    public static byte[] GaugeMask(int radius, double thickness)
+    {
+        double t = Math.Min(thickness, radius - 0.5), line = radius - 0.5 - t / 2;
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen()) dc.DrawEllipse(null, new Pen(Brushes.White, t), new Point(0.5, 0.5), line, line);
+        var bitmap = new RenderTargetBitmap(radius, radius, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var pixels = new byte[radius * radius * 4];
+        bitmap.CopyPixels(pixels, radius * 4, 0);
+        return [.. Enumerable.Range(0, radius * radius).Select(i => pixels[i * 4 + 3])];
     }
 
     static string ClockText(string format, DateTime now) => string.Concat(format.Select(c => c switch

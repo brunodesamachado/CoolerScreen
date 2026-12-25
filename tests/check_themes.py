@@ -24,6 +24,15 @@ for file in files:
         if w.kind == 0x92:
             offset, height, *widths = struct.unpack_from(">IH12H", w.raw, 16)
             area = sum(widths) * height
+        elif w.kind == 0x8B:
+            assert w.raw[11] == 1 and not any(w.raw[18:])  # barra de cores lisas, sem imagem
+            continue
+        elif w.kind == 0x95:
+            offset, = struct.unpack_from(">I", w.raw, 11)
+            assert w.w == w.h and max(w.x, w.y) + 2 * w.w - 1 <= 480
+            area = w.w * w.h
+            mask = blob[offset:offset + area]
+            assert mask[0] == 0 and mask[w.w - 1] > 200 and mask[-1] == 0, "quarto de anel errado"
         else:
             assert w.kind == 0x8E
             offset, height, digit, *rest = struct.unpack_from(">IHH11H", w.raw, 15)

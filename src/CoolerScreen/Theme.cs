@@ -12,6 +12,8 @@ namespace CoolerScreen;
 sealed record SensorInfo(int Channel, string Name, string Unit, int Sample, int Digits)
 {
     public override string ToString() => Name;
+    /// <summary>Vai de 0 a 100, então serve para anel e barra.</summary>
+    public bool IsScale => Unit is "%" or "°C";
 }
 
 static class SensorCatalog
@@ -43,16 +45,16 @@ abstract class Observable : INotifyPropertyChanged
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<ElementKind>))]
-enum ElementKind { Value, Clock, Text, Image, Ring, Box }
+enum ElementKind { Value, Clock, Text, Image, Ring, Box, Gauge, Bar }
 
 [JsonConverter(typeof(JsonStringEnumConverter<BackgroundStyle>))]
 enum BackgroundStyle { Solid, Linear, Radial }
 
-/// <summary>Item do tema. Value e Clock são desenhados ao vivo pela tela; o resto vai pintado no fundo.</summary>
+/// <summary>Item do tema. Value, Clock, Gauge e Bar são desenhados ao vivo pela tela; o resto vai pintado no fundo.</summary>
 sealed class Element : Observable
 {
     double _x, _y, _width = 120, _height = 60, _fontSize = 40, _thickness = 8;
-    string _text = "", _font = "Segoe UI", _color = "#FFFFFF", _unit = "";
+    string _text = "", _font = "Segoe UI", _color = "#FFFFFF", _backColor = "#1D2A3A", _unit = "";
     bool _bold = true;
     int _channel = 1, _align = 1;
 
@@ -61,22 +63,28 @@ sealed class Element : Observable
     public double Y { get => _y; set => Set(ref _y, Math.Round(Math.Clamp(value, -400, 480))); }
     /// <summary>Largura da caixa. Em Text é calculada a partir do texto.</summary>
     public double Width { get => _width; set => Set(ref _width, Math.Round(Math.Clamp(value, 4, 480))); }
-    /// <summary>Altura da caixa. Só vale para Image, Ring e Box; nos outros vem da fonte.</summary>
-    public double Height { get => _height; set => Set(ref _height, Math.Round(Math.Clamp(value, 4, 480))); }
+    /// <summary>Altura da caixa. Em Gauge é igual à largura; nos itens com letras vem da fonte.</summary>
+    public double Height { get => Kind == ElementKind.Gauge ? _width : _height; set => Set(ref _height, Math.Round(Math.Clamp(value, 4, 480))); }
     public double FontSize { get => _fontSize; set => Set(ref _fontSize, Math.Round(Math.Clamp(value, 8, 200))); }
     public double Thickness { get => _thickness; set => Set(ref _thickness, Math.Round(Math.Clamp(value, 1, 120))); }
     /// <summary>Texto, formato do relógio ou caminho da imagem, conforme o tipo.</summary>
     public string Text { get => _text; set => Set(ref _text, value); }
     public string Font { get => _font; set => Set(ref _font, value); }
     public string Color { get => _color; set => Set(ref _color, value); }
+    /// <summary>Parte vazia de Gauge e Bar.</summary>
+    public string BackColor { get => _backColor; set => Set(ref _backColor, value); }
     public string Unit { get => _unit; set => Set(ref _unit, value); }
     public bool Bold { get => _bold; set => Set(ref _bold, value); }
     public int Channel { get => _channel; set => Set(ref _channel, value); }
     /// <summary>0 esquerda, 1 centro, 2 direita, como no formato da tela.</summary>
     public int Align { get => _align; set => Set(ref _align, value); }
 
-    [JsonIgnore] public bool IsLive => Kind is ElementKind.Value or ElementKind.Clock;
-    [JsonIgnore] public bool HasFont => IsLive || Kind == ElementKind.Text;
+    /// <summary>Anel ou barra que enche conforme o sensor.</summary>
+    [JsonIgnore] public bool IsMeter => Kind is ElementKind.Gauge or ElementKind.Bar;
+    /// <summary>Número ou relógio, com letras desenhadas pela tela.</summary>
+    [JsonIgnore] public bool IsLiveText => Kind is ElementKind.Value or ElementKind.Clock;
+    [JsonIgnore] public bool IsLive => IsLiveText || IsMeter;
+    [JsonIgnore] public bool HasFont => IsLiveText || Kind == ElementKind.Text;
 
     [JsonIgnore]
     public string Title => Kind switch
@@ -86,6 +94,8 @@ sealed class Element : Observable
         ElementKind.Text => $"Texto “{Text}”",
         ElementKind.Image => "Imagem",
         ElementKind.Ring => "Anel",
+        ElementKind.Gauge => $"Anel ao vivo: {SensorCatalog.Get(Channel).Name}",
+        ElementKind.Bar => $"Barra ao vivo: {SensorCatalog.Get(Channel).Name}",
         _ => "Retângulo",
     };
 
@@ -241,6 +251,16 @@ static class Presets
     static Element Box(double x, double y, double width, double height, string color) =>
         new() { Kind = ElementKind.Box, X = x, Y = y, Width = width, Height = height, Color = color };
 
+    static Element Gauge(int channel, double inset, double thickness, string color, string back) => new()
+    {
+        Kind = ElementKind.Gauge, Channel = channel, X = inset, Y = inset, Width = 480 - 2 * inset, Thickness = thickness, Color = color, BackColor = back,
+    };
+
+    static Element Bar(int channel, double x, double y, double width, double height, string color, string back) => new()
+    {
+        Kind = ElementKind.Bar, Channel = channel, X = x, Y = y, Width = width, Height = height, Color = color, BackColor = back,
+    };
+
     public static ThemeDoc Alert() => new ThemeDoc
     {
         Name = "Alerta", Color1 = "#5A0A12", Color2 = "#140205",
@@ -300,6 +320,18 @@ static class Presets
                 Label("GPU", 70, 212, 32, "#2EE6A8"), Value(7, 150, 210, 70, 36, "#FFFFFF"), Value(5, 290, 210, 70, 36, "#FFFFFF"),
                 Label("RAM", 70, 276, 32, "#2EE6A8"), Value(12, 150, 274, 70, 36, "#FFFFFF"), Value(10, 270, 274, 110, 36, "#FFFFFF"),
                 Box(80, 340, 320, 2, "#1D3A36"), Label("FAN", 140, 364, 26, "#2EE6A8"), Value(4, 200, 360, 90, 32, "#FFFFFF"),
+            },
+        }.Track(),
+        new ThemeDoc
+        {
+            Name = "Medidores", Color1 = "#0E1726", Color2 = "#04060B",
+            Elements =
+            {
+                Gauge(3, 10, 20, "#19C8FF", "#12303D"), Gauge(7, 40, 20, "#FF5C8A", "#3A1826"),
+                Label("CPU", 118, 128, 28, "#19C8FF"), Value(1, 88, 162, 96, 60, "#FFFFFF"),
+                Label("GPU", 296, 128, 28, "#FF5C8A"), Value(5, 264, 162, 96, 60, "#FFFFFF"),
+                Label("RAM", 130, 268, 24, "#2EE6A8"), Value(12, 276, 266, 60, 28, "#FFFFFF"), Bar(12, 130, 306, 220, 16, "#2EE6A8", "#12352B"),
+                Clock("4:5", 180, 344, 120, 34, "#FFFFFF"),
             },
         }.Track(),
         new ThemeDoc

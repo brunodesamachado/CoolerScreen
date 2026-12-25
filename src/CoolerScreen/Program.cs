@@ -193,6 +193,24 @@ static class Program
             Check($"tema animado com números cabe em 1,9 MB ({blob.Length} bytes)", blob.Length <= 1_900_000);
             SavePackets(Path.Combine(folder, "gif"), blob);
 
+            var gauge = new Element { Kind = ElementKind.Gauge, Channel = 3, Width = 200, Thickness = 20 };
+            editor.Add(gauge, new Point(240, 240));
+            Check("anel ao vivo só pega no traço", !surface.Press(new Point(240, 240)) && surface.Press(new Point(148, 240)) && surface.Selected == gauge);
+            surface.Release();
+            surface.Press(ThemeRenderer.Bounds(gauge).BottomRight);
+            surface.Drag(ThemeRenderer.Bounds(gauge).BottomRight + new Vector(100, 20), true, false);
+            surface.Release();
+            Check("anel ao vivo continua redondo", gauge.Width == 300 && gauge.Height == 300);
+            foreach (var preset in Presets.All().Where(p => p.Name == "Medidores"))
+            {
+                File.WriteAllText(Path.Combine(folder, "Medidores.json"), preset.ToJson());
+                SavePackets(Path.Combine(folder, "medidores"), ThemeCompiler.Compile(preset).Blob);
+                var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(ThemeRenderer.Render(preset, 0, true)) } };
+                using var preview = File.Create(Path.Combine(folder, "medidores.png"));
+                png.Save(preview);
+            }
+            editor.Remove(gauge);
+
             TestAutoTheme(Check);
             RunAsync(async () =>
             {
