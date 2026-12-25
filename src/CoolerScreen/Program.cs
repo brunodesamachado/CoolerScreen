@@ -208,6 +208,10 @@ static class Program
                 Check($"vídeo cabe em 1,9 MB: {theme.Blob.Length} bytes, {theme.Frames} de {theme.SourceFrames} quadros, em {clock.Elapsed.TotalSeconds:0.0} s",
                     theme.Blob.Length <= 1_900_000 && theme.Frames > 1);
                 SavePackets(Path.Combine(folder, "video"), theme.Blob);
+                editor.Doc.FullMemory = true;
+                theme = await ThemeCompiler.CompileAsync(editor.Doc);
+                Check($"com a memória toda: {theme.Blob.Length} bytes, {theme.Frames} de {theme.SourceFrames} quadros", theme.Blob.Length <= 3_800_000);
+                SavePackets(Path.Combine(folder, "video-cheio"), theme.Blob);
             });
         }
         catch (Exception e) { log.Add($"FALHOU {e}"); }

@@ -14,7 +14,7 @@ namespace CoolerScreen;
 /// </summary>
 sealed class VideoSource
 {
-    public const int MaxFrames = 120;
+    public const int MaxFrames = 240;
     public const string Extensions = "*.mp4;*.mov;*.m4v;*.avi;*.wmv;*.mkv;*.webm";
 
     readonly MediaComposition _composition = new();

@@ -404,6 +404,10 @@ sealed class EditorView : UserControl
         var dim = new Slider { Maximum = 100 };
         dim.SetBinding(RangeBase.ValueProperty, new Binding(nameof(ThemeDoc.Dim)) { Source = Doc });
         Field("Escurecer o fundo", dim);
+        if (ThemeRenderer.FrameCount(Doc) < 2) return;
+        var memory = new CheckBox { Content = "Usar a memória toda (3,8 MB)" };
+        memory.SetBinding(ToggleButton.IsCheckedProperty, new Binding(nameof(ThemeDoc.FullMemory)) { Source = Doc });
+        Field("Animação mais longa e nítida. Se os números sumirem da tela, desligue e envie de novo.", memory);
     }
 
     static TextBlock Header(string text) => new() { Text = text, Style = Ui.Style("H2"), Margin = new Thickness(0, 22, 0, 6) };

@@ -53,7 +53,7 @@ Blocos de 64 bytes de cabeçalho + 4096 de dados, com zeros no fim do último.
 
 - A cada 256 blocos, e depois do `end`, a tela responde `C` (0x43), ou NAK (0x15) para pedir reenvio.
 - No fim ela reinicia, e a porta some por alguns segundos.
-- O limite é 4 MB. Acima disso a tela pode quebrar, e os números ao vivo somem acima de cerca de 2 MB **[terceiros]**.
+- O limite é 4 MB: o programa do fabricante recusa temas maiores. Outro projeto relata que os números ao vivo somem acima de cerca de 2 MB **[terceiros]**; o fabricante não aplica esse limite, e ele não foi conferido nesta tela.
 - Existe também um envio de firmware no mesmo canal. Ele fica fora deste projeto de propósito.
 
 ## Arquivo de tema

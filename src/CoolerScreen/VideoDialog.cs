@@ -15,7 +15,7 @@ sealed class VideoDialog : Grid
     readonly Slider _start = new(), _length = new();
     readonly ImageBrush _image = new() { Stretch = Stretch.UniformToFill };
     readonly TextBlock _startText = Ui.Text("", "Hint", 4), _lengthText = Ui.Text("", "Hint", 4), _note = Ui.Text("", "Hint");
-    readonly ComboBox _fps = new() { ItemsSource = new[] { 8, 12, 16, 24 }, SelectedItem = 16, Width = 90, HorizontalAlignment = HorizontalAlignment.Left };
+    readonly ComboBox _fps = new() { ItemsSource = new[] { 8, 12, 16, 24, 30 }, SelectedItem = 24, Width = 90, HorizontalAlignment = HorizontalAlignment.Left };
     readonly ProgressBar _progress = new() { Maximum = 1, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 14, 0, 0) };
     readonly DispatcherTimer _preview = new() { Interval = TimeSpan.FromMilliseconds(200) };
     readonly StackPanel _buttons;
@@ -40,7 +40,7 @@ sealed class VideoDialog : Grid
         _start.Maximum = Math.Max(0, total - 0.5);
         _length.Minimum = Math.Min(0.5, total);
         _length.Maximum = Math.Min(15, total);
-        _length.Value = Math.Min(4, total);
+        _length.Value = Math.Min(5, total);
         _start.ValueChanged += (_, _) => { Describe(); _preview.Stop(); _preview.Start(); };
         _length.ValueChanged += (_, _) => Describe();
         _fps.SelectionChanged += (_, _) => Describe();

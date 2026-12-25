@@ -76,7 +76,7 @@ sealed record BackgroundFrames(int Count, int DelayMs, Func<int, BitmapSource> G
 static class ThemeRenderer
 {
     public const int Size = 480;
-    const int MaxFrames = 60;
+    const int MaxFrames = VideoSource.MaxFrames;
     static readonly ConcurrentDictionary<string, BackgroundFrames?> Images = new();
 
     public static Color ParseColor(string text)
@@ -232,10 +232,15 @@ static class ThemeRenderer
         return new BackgroundFrames(files.Length, Math.Max(20, info?.DelayMs ?? 100), i =>
         {
             using var stream = File.OpenRead(files[i]);
-            var frame = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-            frame.Freeze();
-            return frame;
+            return Decode(stream);
         });
+    }
+
+    static BitmapSource Decode(Stream stream)
+    {
+        var frame = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        frame.Freeze();
+        return frame;
     }
 
     /// <summary>Carrega vídeo já extraído, imagem ou GIF, recortando para preencher a tela.</summary>
@@ -260,7 +265,7 @@ static class ThemeRenderer
 
             double scale = Math.Max((double)Size / image.Width, (double)Size / image.Height);
             float w = (float)(image.Width * scale), h = (float)(image.Height * scale);
-            var frames = new List<BitmapSource>();
+            var frames = new List<byte[]>(); // em JPEG, porque centenas de quadros abertos ocupariam muita memória
             for (int i = 0; i < total; i++)
             {
                 if (total > 1) image.SelectActiveFrame(time, i); // em ordem: o GIF pode depender do quadro anterior
@@ -275,10 +280,9 @@ static class ThemeRenderer
                     System.Drawing.Imaging.ImageLockMode.ReadOnly, canvas.PixelFormat);
                 var frame = BitmapSource.Create(Size, Size, 96, 96, PixelFormats.Pbgra32, null, data.Scan0, data.Stride * Size, data.Stride);
                 canvas.UnlockBits(data);
-                frame.Freeze();
-                frames.Add(frame);
+                frames.Add(ThemeCompiler.Jpeg(frame, 95));
             }
-            return new BackgroundFrames(frames.Count, delay * step, i => frames[i]);
+            return new BackgroundFrames(frames.Count, delay * step, i => Decode(new MemoryStream(frames[i])));
         }
         catch (Exception e) when (e is IOException or OutOfMemoryException or ArgumentException or System.Text.Json.JsonException
             or System.Runtime.InteropServices.ExternalException) { return null; }

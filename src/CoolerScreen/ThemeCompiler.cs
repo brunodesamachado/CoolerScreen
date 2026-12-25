@@ -15,7 +15,8 @@ static class ThemeCompiler
     public const int Block = 4096;
     public const int MaxLive = 20;
     const int Record = 64;
-    // Limites relatados por quem testou: acima de 4 MB a tela quebra e acima de ~2 MB os números somem.
+    // O programa do fabricante recusa temas acima de 4 MB, porque quebram a tela. Outro projeto relata que os
+    // números somem acima de ~2 MB; o fabricante não tem esse limite, então ele é o padrão, mas dá para desligar.
     const int MaxBytes = 3_800_000, MaxBytesLive = 1_900_000;
 
     /// <summary>Compila fora da janela, que continua respondendo. Usa uma cópia do tema.</summary>
@@ -50,7 +51,7 @@ static class ThemeCompiler
             fonts.Add(GlyphFont.Get(e).Rasterize(e.Kind == ElementKind.Clock ? GlyphFont.ClockChars : GlyphFont.NumberChars));
         }
 
-        int budget = (live.Count > 0 ? MaxBytesLive : MaxBytes) - Block - 2 - fonts.Sum(f => f.Length);
+        int budget = (live.Count > 0 && !doc.FullMemory ? MaxBytesLive : MaxBytes) - Block - 2 - fonts.Sum(f => f.Length);
         var (frames, delay) = EncodeFrames(doc, budget);
 
         int fontStart = Block + frames.Sum(f => 4 + f.Length);
@@ -152,7 +153,7 @@ static class ThemeCompiler
         }
     }
 
-    static byte[] Jpeg(BitmapSource image, int quality)
+    public static byte[] Jpeg(BitmapSource image, int quality)
     {
         var encoder = new JpegBitmapEncoder { QualityLevel = quality };
         encoder.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(image, PixelFormats.Bgr24, null, 0)));

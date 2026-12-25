@@ -96,6 +96,7 @@ sealed class ThemeDoc : Observable
 {
     string _name = "Novo tema", _color1 = "#0B1020", _color2 = "#000000", _image = "";
     BackgroundStyle _style = BackgroundStyle.Radial;
+    bool _fullMemory;
     double _dim;
 
     public string Name { get => _name; set => Set(ref _name, value); }
@@ -106,6 +107,8 @@ sealed class ThemeDoc : Observable
     public string Image { get => _image; set => Set(ref _image, value); }
     /// <summary>Quanto escurecer a imagem, de 0 a 100, para os números aparecerem.</summary>
     public double Dim { get => _dim; set => Set(ref _dim, Math.Round(Math.Clamp(value, 0, 100))); }
+    /// <summary>Deixa um tema com números ao vivo passar de 1,9 MB, como fazem os temas do fabricante.</summary>
+    public bool FullMemory { get => _fullMemory; set => Set(ref _fullMemory, value); }
     public ObservableCollection<Element> Elements { get; init; } = [];
 
     /// <summary>Arquivo de onde veio; nulo se nunca foi salvo.</summary>
